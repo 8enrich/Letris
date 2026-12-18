@@ -141,7 +141,11 @@ bool Shape::EscapeBoard(Vec2<int> pos) const{
 
 bool Shape::CheckCollisionCell(Vec2<int> pos) const{
   Vec2<int> finalPos = boardPos + pos;
-  return board.CellExists(finalPos) || EscapeBoard(finalPos);
+  // Check the bounds before touching the cell array: reading cells[] for a position outside the
+  // board (a piece spawning above it, or past a side wall) is out of range, which a Debug build asserts.
+  if(EscapeBoard(finalPos)) return true;
+  if(finalPos.GetY() < 0) return false;  // still above the board: nothing to hit yet
+  return board.CellExists(finalPos);
 }
 
 bool Shape::WillCollideRight() const{
