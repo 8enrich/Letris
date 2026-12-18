@@ -20,6 +20,11 @@ void BeginLogin(const std::string& email, const std::string& password);
 // "Login as guest": the SDK logs in with this machine's device id (an anonymous account that
 // persists on the device).
 void BeginGuestLogin();
+// "Continue": logs in with the refresh token the previous login left in the token file.
+bool HasSavedLogin();
+void BeginResumeLogin();
+// The last `count` lines the SDK logged (newest last), for the on-screen log strip.
+std::vector<std::string> RecentLog(size_t count);
 LoginState PollLogin(std::string& error);  // `error` is filled when the state is Failed
 bool IsLoggedIn();
 const std::string& UserLabel();  // email of the logged-in user

@@ -368,3 +368,4 @@ build-debug/
 accelbyte_sdk_config.json
 accelbyte_sdk_oauth.json
 letris-crash.txt
+letris-token.json

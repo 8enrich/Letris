@@ -48,3 +48,15 @@ endif()
 # Setting ASSETS_PATH
 target_compile_definitions(${PROJECT_NAME} PUBLIC ASSETS_PATH="${CMAKE_CURRENT_LIST_DIR}/assets/") # Set the asset path macro to the absolute path on the dev machine
 #target_compile_definitions(${PROJECT_NAME} PUBLIC ASSETS_PATH="./assets/") # Set the asset path macro in release mode to a relative path that assumes the assets folder is in the same directory as the game executable
+
+# Optional console check of the SDK parts, no window needed: cmake -DLETRIS_SMOKE=ON
+option(LETRIS_SMOKE "Build the console smoke test" OFF)
+if(LETRIS_SMOKE)
+    add_executable(letris_smoke tools/smoke.cpp src/AccelByteClient.cpp)
+    target_include_directories(letris_smoke PRIVATE src)
+    target_link_libraries(letris_smoke PRIVATE nlohmann_json::nlohmann_json
+        accelbyte_sdk_wrappers_iam accelbyte_sdk_leaderboard accelbyte_sdk_cloudsave accelbyte_sdk_social)
+    if(MSVC)
+        target_compile_options(letris_smoke PRIVATE /utf-8 /bigobj)
+    endif()
+endif()

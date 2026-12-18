@@ -7,6 +7,8 @@
 #include <accelbyte/services/Social/Social.h>
 #include <accelbyte/wrappers/iam/Iam.h>
 
+#include "SdkParts.hpp"
+
 #include <chrono>
 #include <cstdlib>
 #include <exception>
@@ -73,10 +75,23 @@ std::string Describe(const accelbyte::Error& e)
 }
 }  // namespace
 
+namespace {
+std::string TokenFile() { return Env("AB_LETRIS_TOKEN_FILE", "letris-token.json"); }
+}  // namespace
+
 bool Init(std::string& error)
 {
     try {
-        g_sdk = std::make_unique<Sdk>(accelbyte::AccelByteInstance::init().from_settings().build());
+        // Settings come from the json files; four parts are replaced by Letris' own versions (SdkParts.hpp).
+        // AB_LETRIS_FLAKY=N makes the first N leaderboard requests fail with 503, to watch the retry policy work.
+        const int flaky = std::atoi(Env("AB_LETRIS_FLAKY", "0").c_str());
+        auto config = accelbyte::AccelByteInstance::init();
+        (void)config.from_settings();
+        (void)config.with_debugger(std::make_unique<parts::LogStripDebugger>());
+        (void)config.with_token_storage(std::make_unique<parts::FileTokenStorage>(TokenFile()));
+        (void)config.with_http_retry(std::make_unique<parts::QuickRetry>(3, 250));
+        if (flaky > 0) (void)config.with_http_client(std::make_unique<parts::FlakyHttpClient>(flaky, "/leaderboard/"));
+        g_sdk = std::make_unique<Sdk>(config.build());
         return true;
     } catch (const std::exception& e) {
         error = e.what();
@@ -138,6 +153,17 @@ void BeginGuestLogin()
         return sdk.template get<accelbyte::wrappers::Iam>().oauth2().login_with_device_id().get();
     });
 }
+
+bool HasSavedLogin() { return parts::FileTokenStorage::HasAny(TokenFile()); }
+
+void BeginResumeLogin()
+{
+    StartLogin("saved session", [](auto& sdk) {
+        return sdk.template get<accelbyte::wrappers::Iam>().oauth2().login_with_stored_refresh_token().get();
+    });
+}
+
+std::vector<std::string> RecentLog(size_t count) { return parts::LogBuffer::Instance().Last(count); }
 
 LoginState PollLogin(std::string& error)
 {

@@ -2,12 +2,13 @@
 #include "../include/raylibFunctions.hpp"
 #include "AccelByteClient.hpp"
 #include "../include/CloudProgress.hpp"
+#include "../include/LogStrip.hpp"
 #include <raylib.h>
 #include <algorithm>
 
 namespace {
 constexpr float fieldX = 0.5f, fieldW = 0.42f, fieldH = 0.075f;
-constexpr float emailY = 0.30f, passwordY = 0.46f, buttonY = 0.62f, guestY = 0.76f, offlineY = 0.88f;
+constexpr float emailY = 0.30f, passwordY = 0.46f, buttonY = 0.62f, guestY = 0.78f, offlineY = 0.89f, resumeY = 0.715f;
 constexpr float buttonW = 0.20f, buttonH = 0.09f;
 
 Rectangle Box(float cx, float y, float w, float h){
@@ -49,6 +50,13 @@ void Login::Submit(){
   ab::BeginLogin(email, password);
 }
 
+void Login::SubmitResume(){
+  if(pending) return;
+  error.clear();
+  pending = true;
+  ab::BeginResumeLogin();
+}
+
 void Login::SubmitGuest(){
   if(pending) return;
   error.clear();
@@ -58,8 +66,9 @@ void Login::SubmitGuest(){
 
 void Login::Tick(){
   const Rectangle emailBox = Box(fieldX, emailY, fieldW, fieldH), passwordBox = Box(fieldX, passwordY, fieldW, fieldH);
-  const Rectangle loginBtn = Box(0.5f, buttonY, buttonW, buttonH), guestBtn = Box(0.5f, guestY, 0.30f, 0.06f), offlineBtn = Box(0.5f, offlineY, 0.30f, 0.06f);
+  const Rectangle loginBtn = Box(0.5f, buttonY, buttonW, buttonH), guestBtn = Box(0.5f, guestY, 0.30f, 0.06f), offlineBtn = Box(0.5f, offlineY, 0.30f, 0.06f), resumeBtn = Box(0.5f, resumeY, 0.34f, 0.05f);
   const bool sdkReady = ab::IsReady();
+  const bool hasSaved = sdkReady && ab::HasSavedLogin();
 
   if(pending){
     std::string err;
@@ -74,6 +83,7 @@ void Login::Tick(){
       else if(Hover(passwordBox)) passwordFocused = true;
       else if(Hover(loginBtn)) Submit();
       else if(Hover(guestBtn)) SubmitGuest();
+      else if(hasSaved && Hover(resumeBtn)) SubmitResume();
     }
     if(IsKeyPressed(KEY_TAB)) passwordFocused = !passwordFocused;
     if(IsKeyPressed(KEY_ENTER)){
@@ -119,4 +129,7 @@ void Login::Draw(){
 
   ray_functions::DrawFormatedText("Login as guest", {0.5, guestY + 0.008}, 0.04f, (sdkReady && !pending && Hover(Box(0.5f, guestY, 0.30f, 0.06f))) ? WHITE : (sdkReady ? LIGHTGRAY : GRAY));
   ray_functions::DrawFormatedText("Play offline", {0.5, offlineY + 0.008}, 0.04f, Hover(Box(0.5f, offlineY, 0.30f, 0.06f)) ? WHITE : LIGHTGRAY);
+  if(sdkReady && ab::HasSavedLogin())
+    ray_functions::DrawFormatedText("Continue previous session", {0.5, resumeY + 0.005}, 0.035f, (!pending && Hover(Box(0.5f, resumeY, 0.34f, 0.05f))) ? WHITE : Color{11, 229, 248, 255});
+  DrawSdkLogStrip();
 }

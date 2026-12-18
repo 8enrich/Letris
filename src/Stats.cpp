@@ -1,3 +1,4 @@
+#include "../include/LogStrip.hpp"
 #include "../include/Stats.hpp"
 #include "raylib.h"
 #include "AccelByteClient.hpp"
@@ -37,6 +38,7 @@ void Stats::Draw(){
         1.0f/20, RAYWHITE);
   }
   if(online) DrawGlobal();
+  DrawSdkLogStrip();
 }
 
 // Right-hand column: the AccelByte leaderboard (Social stat -> Leaderboard ranking).

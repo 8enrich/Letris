@@ -14,6 +14,7 @@ private:
   void HandleTyping(std::string& field, bool masked);
   void Submit();
   void SubmitGuest();
+  void SubmitResume();
   void Finish(Screens next);
   std::string email, password, error;
   bool passwordFocused = false;
