@@ -364,3 +364,4 @@ FodyWeavers.xsd
 out/
 build/
 build-conan/
+build-debug/
