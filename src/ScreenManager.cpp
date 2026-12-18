@@ -2,6 +2,7 @@
 #include <unordered_map>
 #include <memory>
 #include <raylib.h>
+#include "AccelByteClient.hpp"
 
 ScreenManager::ScreenManager() : actualScreen(LOGIN), lastScreen(EXIT), entered(false) {}
 
@@ -71,6 +72,7 @@ void ScreenManager::SetScoreInGameOver(){
     gameOver->SetScore(game->GetScore());
     gameOver->SetLevel(game->GetLevel());
     gameOver->SetHighscores();
+    ab::SubmitScore(game->GetScore());
     screens[lastScreen] = nullptr;
   }
 }

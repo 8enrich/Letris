@@ -2,6 +2,7 @@
 // Thin facade over the AccelByte C++ SDK. Deliberately free of SDK headers so the game code
 // (which includes raylib.h) never sees windows.h / winsock pulled in by the SDK.
 #include <string>
+#include <vector>
 
 namespace ab {
 
@@ -20,5 +21,21 @@ LoginState PollLogin(std::string& error);  // `error` is filled when the state i
 bool IsLoggedIn();
 const std::string& UserLabel();  // email of the logged-in user
 void Logout();
+
+// --- Leaderboard -------------------------------------------------------------------------
+// Scores flow through two SDK modules: Social updates the player's stat (MAX strategy, so only
+// a personal best counts) and Leaderboard ranks everyone by that stat. Both codes must exist in
+// the namespace; override the defaults with AB_LETRIS_STAT_CODE / AB_LETRIS_LEADERBOARD_CODE.
+void SubmitScore(int score);  // fire and forget; no-op when logged out
+
+struct LeaderboardEntry {
+    int rank{0};
+    std::string userId;
+    double points{0};
+    bool isMe{false};
+};
+enum class LeaderboardState { Idle, Loading, Ready, Failed };
+void RefreshLeaderboard(int limit = 5);  // async; no-op while a refresh is running
+LeaderboardState PollLeaderboard(std::vector<LeaderboardEntry>& entries, std::string& error);
 
 }  // namespace ab

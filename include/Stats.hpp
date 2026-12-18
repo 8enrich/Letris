@@ -12,6 +12,7 @@ class Stats : public Screen {
   private:
     void OptionsHandling();
     void Draw() override;
+    void DrawGlobal();
     const float fontSize = 1.0f/30;
     const std::vector<Button*> buttons = { &returnButton };
     ScreenButton returnButton;

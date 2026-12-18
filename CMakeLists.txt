@@ -23,7 +23,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 
 # AccelByte C++ SDK (https://github.com/AccelByte/accelbyte-cpp-sdk), only the modules Letris needs.
 set(AB_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/../sdk/cpp" CACHE PATH "Path to an accelbyte-cpp-sdk checkout")
-set(AB_SERVICES "Iam;LoginQueue;Leaderboard;CloudSave" CACHE STRING "" FORCE)
+set(AB_SERVICES "Iam;LoginQueue;Leaderboard;CloudSave;Social" CACHE STRING "" FORCE)
 set(AB_BUILD_WRAPPERS ON CACHE BOOL "" FORCE)
 set(AB_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(AB_BUILD_SERVICE_CHECKS OFF CACHE BOOL "" FORCE)
@@ -40,7 +40,7 @@ add_executable(${PROJECT_NAME} ${SOURCE_FILES} letris.rc)
 target_sources(${PROJECT_NAME} PRIVATE ${PROJECT_SOURCES})
 target_include_directories(${PROJECT_NAME} PRIVATE ${PROJECT_INCLUDE})
 target_link_libraries(${PROJECT_NAME} PRIVATE raylib nlohmann_json::nlohmann_json
-    accelbyte_sdk_wrappers_iam accelbyte_sdk_leaderboard accelbyte_sdk_cloudsave)
+    accelbyte_sdk_wrappers_iam accelbyte_sdk_leaderboard accelbyte_sdk_cloudsave accelbyte_sdk_social)
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /utf-8 /bigobj)
 endif()
