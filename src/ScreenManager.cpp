@@ -3,6 +3,7 @@
 #include <memory>
 #include <raylib.h>
 #include "AccelByteClient.hpp"
+#include "../include/CloudProgress.hpp"
 
 ScreenManager::ScreenManager() : actualScreen(LOGIN), lastScreen(EXIT), entered(false) {}
 
@@ -73,6 +74,7 @@ void ScreenManager::SetScoreInGameOver(){
     gameOver->SetLevel(game->GetLevel());
     gameOver->SetHighscores();
     ab::SubmitScore(game->GetScore());
+    cloud_progress::Save();
     screens[lastScreen] = nullptr;
   }
 }

@@ -13,6 +13,7 @@ private:
   void Draw() override;
   void HandleTyping(std::string& field, bool masked);
   void Submit();
+  void SubmitGuest();
   void Finish(Screens next);
   std::string email, password, error;
   bool passwordFocused = false;

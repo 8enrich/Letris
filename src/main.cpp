@@ -12,6 +12,7 @@
 #include "../include/SoloOptions.hpp"
 #include "AccelByteClient.hpp"
 #include "../include/Login.hpp"
+#include "../include/CloudProgress.hpp"
 #include <raylib.h>
 #include <memory>
 #include <iostream>
@@ -46,6 +47,7 @@ int main() {
       if (!settings::db["WINDOWED"]) settings::FullScreen();
       while (!screenManager.ShouldClose()) {
           screenManager.ResetGameScreenIfNeeded(&board);
+          cloud_progress::Pump();
           screenManager.UpdateScreen();
       }
     }

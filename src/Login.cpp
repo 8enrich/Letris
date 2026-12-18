@@ -1,12 +1,13 @@
 #include "../include/Login.hpp"
 #include "../include/raylibFunctions.hpp"
 #include "AccelByteClient.hpp"
+#include "../include/CloudProgress.hpp"
 #include <raylib.h>
 #include <algorithm>
 
 namespace {
 constexpr float fieldX = 0.5f, fieldW = 0.42f, fieldH = 0.075f;
-constexpr float emailY = 0.30f, passwordY = 0.46f, buttonY = 0.64f, offlineY = 0.80f;
+constexpr float emailY = 0.30f, passwordY = 0.46f, buttonY = 0.62f, guestY = 0.76f, offlineY = 0.88f;
 constexpr float buttonW = 0.20f, buttonH = 0.09f;
 
 Rectangle Box(float cx, float y, float w, float h){
@@ -48,15 +49,22 @@ void Login::Submit(){
   ab::BeginLogin(email, password);
 }
 
+void Login::SubmitGuest(){
+  if(pending) return;
+  error.clear();
+  pending = true;
+  ab::BeginGuestLogin();
+}
+
 void Login::Tick(){
   const Rectangle emailBox = Box(fieldX, emailY, fieldW, fieldH), passwordBox = Box(fieldX, passwordY, fieldW, fieldH);
-  const Rectangle loginBtn = Box(0.5f, buttonY, buttonW, buttonH), offlineBtn = Box(0.5f, offlineY, 0.30f, 0.06f);
+  const Rectangle loginBtn = Box(0.5f, buttonY, buttonW, buttonH), guestBtn = Box(0.5f, guestY, 0.30f, 0.06f), offlineBtn = Box(0.5f, offlineY, 0.30f, 0.06f);
   const bool sdkReady = ab::IsReady();
 
   if(pending){
     std::string err;
     switch(ab::PollLogin(err)){
-      case ab::LoginState::Succeeded: Finish(MENU); return;
+      case ab::LoginState::Succeeded: cloud_progress::OnLogin(); Finish(MENU); return;
       case ab::LoginState::Failed:    pending = false; error = err; break;
       default: break;
     }
@@ -65,6 +73,7 @@ void Login::Tick(){
       if(Hover(emailBox)) passwordFocused = false;
       else if(Hover(passwordBox)) passwordFocused = true;
       else if(Hover(loginBtn)) Submit();
+      else if(Hover(guestBtn)) SubmitGuest();
     }
     if(IsKeyPressed(KEY_TAB)) passwordFocused = !passwordFocused;
     if(IsKeyPressed(KEY_ENTER)){
@@ -105,8 +114,9 @@ void Login::Draw(){
   DrawRectangleRounded(loginBtn, 0.3f, 4, c);
   ray_functions::DrawFormatedText(pending ? "Logging in..." : "Login", {0.5, buttonY + 0.02}, 0.05f, WHITE);
 
-  if(!sdkReady) ray_functions::DrawFormatedText("AccelByte SDK not configured (accelbyte_sdk_*.json)", {0.5, 0.56}, 0.03f, ORANGE);
-  else if(!error.empty()) ray_functions::DrawFormatedText(error.c_str(), {0.5, 0.56}, 0.03f, Color{255, 90, 90, 255});
+  if(!sdkReady) ray_functions::DrawFormatedText("AccelByte SDK not configured (accelbyte_sdk_*.json)", {0.5, 0.55}, 0.03f, ORANGE);
+  else if(!error.empty()) ray_functions::DrawFormatedText(error.c_str(), {0.5, 0.55}, 0.03f, Color{255, 90, 90, 255});
 
+  ray_functions::DrawFormatedText("Login as guest", {0.5, guestY + 0.008}, 0.04f, (sdkReady && !pending && Hover(Box(0.5f, guestY, 0.30f, 0.06f))) ? WHITE : (sdkReady ? LIGHTGRAY : GRAY));
   ray_functions::DrawFormatedText("Play offline", {0.5, offlineY + 0.008}, 0.04f, Hover(Box(0.5f, offlineY, 0.30f, 0.06f)) ? WHITE : LIGHTGRAY);
 }

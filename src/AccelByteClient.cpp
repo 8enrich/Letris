@@ -1,6 +1,7 @@
 #include "AccelByteClient.hpp"
 
 #include <accelbyte/SDK/Client/AccelByteInstance.h>
+#include <accelbyte/services/CloudSave/CloudSave.h>
 #include <accelbyte/services/Iam/Iam.h>
 #include <accelbyte/services/Leaderboard/Leaderboard.h>
 #include <accelbyte/services/Social/Social.h>
@@ -12,6 +13,7 @@
 #include <future>
 #include <memory>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 namespace ab {
 namespace {
@@ -34,6 +36,15 @@ struct BoardOutcome {
     std::string error;
     bool ok{false};
 };
+struct ProgressOutcome {
+    Progress progress;
+    bool found{false};
+    bool ok{false};
+};
+std::future<ProgressOutcome> g_progressLoad;
+std::vector<std::future<void>> g_progressSaves;
+const char* kProgressKey = "letris-progress";
+
 std::future<BoardOutcome> g_board;
 std::vector<std::future<void>> g_submits;
 bool g_boardDone{false};
@@ -70,33 +81,52 @@ void Shutdown()
     if (g_login.valid()) g_login.wait();
     if (g_board.valid()) g_board.wait();
     g_submits.clear();  // std::async futures wait in their destructor
+    if (g_progressLoad.valid()) g_progressLoad.wait();
+    g_progressSaves.clear();
     g_sdk.reset();
 }
 
 bool IsReady() { return g_sdk != nullptr; }
 
-void BeginLogin(const std::string& email, const std::string& password)
+namespace {
+// Runs `login` (a blocking SDK call) on a worker thread. On success it also fetches the user id,
+// which Social, Leaderboard and CloudSave all need.
+template <typename LoginFn>
+void StartLogin(const std::string& label, LoginFn login)
 {
     if (!g_sdk || g_login.valid()) return;
-    g_pendingEmail = email;
+    g_pendingEmail = label;
     Sdk* sdk = g_sdk.get();
-    g_login = std::async(std::launch::async, [sdk, email, password]() {
+    g_login = std::async(std::launch::async, [sdk, login]() {
         LoginOutcome out;
         try {
-            auto result = (*sdk)->get<accelbyte::wrappers::Iam>().oauth2().login_with_password(email, password).get();
+            auto result = login(**sdk);
             if (result.has_value()) {
-                // The leaderboard needs our user id, so fetch it while we are on the worker thread.
                 auto me = (*sdk)->get<accelbyte::iam::Iam>().users().get_my(accelbyte::iam::UsersGetMyRequest{}).get();
                 if (me.has_value()) g_userId = me.value().user_id;
                 out.ok = true;
             } else {
-                const auto& e = result.error();
-                out.error = e.message + " (http " + std::to_string(e.status_code) + ")";
+                out.error = Describe(result.error());
             }
         } catch (const std::exception& e) {
             out.error = e.what();
         }
         return out;
+    });
+}
+}  // namespace
+
+void BeginLogin(const std::string& email, const std::string& password)
+{
+    StartLogin(email, [email, password](auto& sdk) {
+        return sdk.template get<accelbyte::wrappers::Iam>().oauth2().login_with_password(email, password).get();
+    });
+}
+
+void BeginGuestLogin()
+{
+    StartLogin("guest", [](auto& sdk) {
+        return sdk.template get<accelbyte::wrappers::Iam>().oauth2().login_with_device_id().get();
     });
 }
 
@@ -192,6 +222,62 @@ LeaderboardState PollLeaderboard(std::vector<LeaderboardEntry>& entries, std::st
     }
     entries = g_boardResult.entries;
     return LeaderboardState::Ready;
+}
+
+void LoadProgress()
+{
+    if (!g_sdk || !g_loggedIn || g_userId.empty() || g_progressLoad.valid()) return;
+    Sdk* sdk = g_sdk.get();
+    const std::string userId = g_userId;
+    g_progressLoad = std::async(std::launch::async, [sdk, userId]() {
+        ProgressOutcome out;
+        try {
+            auto result = (*sdk)->get<accelbyte::cloud_save::CloudSave>().user_records().get(
+                accelbyte::cloud_save::UserRecordsGetRequest(kProgressKey, userId)).get();
+            if (result.has_value()) {
+                const auto& v = result.value().value;
+                auto s = v.find("scores");
+                auto l = v.find("levels");
+                if (s != v.end() && l != v.end()) {
+                    out.progress.scores = s->second.get<std::vector<int>>();
+                    out.progress.levels = l->second.get<std::vector<int>>();
+                    out.found = true;
+                }
+                out.ok = true;
+            } else if (result.error().status_code == 404) {
+                out.ok = true;  // first time on this account: nothing saved yet
+            }
+        } catch (const std::exception&) {
+        }
+        return out;
+    });
+}
+
+bool PollProgress(Progress& out, bool& found)
+{
+    if (!g_progressLoad.valid()) return false;
+    if (g_progressLoad.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+    ProgressOutcome r = g_progressLoad.get();
+    if (!r.ok) return false;  // network trouble: keep the local scores, try again next login
+    out = std::move(r.progress);
+    found = r.found;
+    return true;
+}
+
+void SaveProgress(const Progress& progress)
+{
+    if (!g_sdk || !g_loggedIn || g_userId.empty()) return;
+    Sdk* sdk = g_sdk.get();
+    const std::string userId = g_userId;
+    const nlohmann::json body = {{"scores", progress.scores}, {"levels", progress.levels}};
+    g_progressSaves.push_back(std::async(std::launch::async, [sdk, userId, body]() {
+        try {
+            // PUT creates the record on first save and replaces it afterwards.
+            (*sdk)->get<accelbyte::cloud_save::CloudSave>().user_records().update(
+                accelbyte::cloud_save::UserRecordsUpdateRequest(kProgressKey, userId, body)).get();
+        } catch (const std::exception&) {
+        }
+    }));
 }
 
 }  // namespace ab
