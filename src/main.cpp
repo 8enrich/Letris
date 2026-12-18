@@ -10,6 +10,7 @@
 #include "../include/CoopOptions.hpp"
 #include "../include/Stats.hpp"
 #include "../include/SoloOptions.hpp"
+#include "AccelByteClient.hpp"
 #include <raylib.h>
 #include <memory>
 #include <iostream>
@@ -20,6 +21,8 @@
 #endif
 
 int main() {
+    std::string abError;
+    if (!ab::Init(abError)) std::cerr << "AccelByte SDK init failed: " << abError << std::endl;
     InitAudioDevice();
     Window window{settings::screenWidth, settings::screenHeight, settings::fps, "Letris"};
     try{
@@ -50,6 +53,7 @@ int main() {
     std::ofstream o(std::string(ASSETS_PATH)+ "user_settings.json");
     o << std::setw(4) << settings::db << std::endl;
 
+    ab::Shutdown();
     CloseAudioDevice();
     return 0;
 }
