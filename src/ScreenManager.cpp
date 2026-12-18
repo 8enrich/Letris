@@ -3,7 +3,7 @@
 #include <memory>
 #include <raylib.h>
 
-ScreenManager::ScreenManager() : actualScreen(MENU), lastScreen(EXIT), entered(false) {}
+ScreenManager::ScreenManager() : actualScreen(LOGIN), lastScreen(EXIT), entered(false) {}
 
 void ScreenManager::AddScreen(Screens type, std::unique_ptr<Screen> screen) {
     screens[type] = std::move(screen);

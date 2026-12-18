@@ -83,6 +83,7 @@ enum Screens {
   PAUSE,
   GAMEOVER,
   STATS,
+  LOGIN,
   NOTSCREEN,
 };
 
