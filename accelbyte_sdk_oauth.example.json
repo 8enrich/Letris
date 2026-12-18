@@ -1,0 +1,4 @@
+{
+  "client_id": "<public IAM client id that players log in with>",
+  "client_secret": ""
+}

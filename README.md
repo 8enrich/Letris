@@ -112,6 +112,10 @@ make # Build the game binary
 
 Feel free to customize further, but this should make it more structured and clear!
 
+# AccelByte online features
+
+This fork adds login (email and guest), a global leaderboard and cloud-saved scores using the AccelByte C++ SDK. See [ACCELBYTE.md](ACCELBYTE.md) for setup and how it is built.
+
 # License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

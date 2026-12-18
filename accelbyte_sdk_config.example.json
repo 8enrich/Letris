@@ -1,0 +1,4 @@
+{
+  "base_url": "https://<your-environment>.accelbyte.io",
+  "namespace": "<your game namespace>"
+}

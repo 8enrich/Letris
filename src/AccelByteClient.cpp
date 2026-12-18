@@ -50,6 +50,15 @@ std::vector<std::future<void>> g_submits;
 bool g_boardDone{false};
 BoardOutcome g_boardResult;
 
+// Fire-and-forget uploads keep their std::future alive; drop the finished ones so the list stays short.
+void Reap(std::vector<std::future<void>>& futures)
+{
+    for (auto it = futures.begin(); it != futures.end();) {
+        if (it->wait_for(std::chrono::seconds(0)) == std::future_status::ready) it = futures.erase(it);
+        else ++it;
+    }
+}
+
 std::string Env(const char* name, const char* fallback)
 {
     const char* v = std::getenv(name);
@@ -165,6 +174,7 @@ void SubmitScore(int score)
     if (!g_sdk || !g_loggedIn || g_userId.empty() || score <= 0) return;
     Sdk* sdk = g_sdk.get();
     const std::string userId = g_userId, stat = StatCode();
+    Reap(g_submits);
     g_submits.push_back(std::async(std::launch::async, [sdk, userId, stat, score]() {
         try {
             auto social = (*sdk)->get<accelbyte::social::Social>();
@@ -270,6 +280,7 @@ void SaveProgress(const Progress& progress)
     Sdk* sdk = g_sdk.get();
     const std::string userId = g_userId;
     const nlohmann::json body = {{"scores", progress.scores}, {"levels", progress.levels}};
+    Reap(g_progressSaves);
     g_progressSaves.push_back(std::async(std::launch::async, [sdk, userId, body]() {
         try {
             // PUT creates the record on first save and replaces it afterwards.
